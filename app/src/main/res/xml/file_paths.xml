@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<paths>
+    <!-- Ảnh chụp từ camera được ghi tạm vào đây trước khi đưa vào check-in -->
+    <cache-path name="camera" path="camera/" />
+</paths>

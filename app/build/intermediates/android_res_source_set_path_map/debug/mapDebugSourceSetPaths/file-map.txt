@@ -1,8 +1,0 @@
-com.placediary.app-pngs-0 D:\UIT\NhapMon\app\build\generated\res\pngs\debug
-com.placediary.app-updated_navigation_xml-1 D:\UIT\NhapMon\app\build\generated\updated_navigation_xml\debug
-com.placediary.app-packageDebugResources-2 D:\UIT\NhapMon\app\build\intermediates\incremental\debug\packageDebugResources\merged.dir
-com.placediary.app-packageDebugResources-3 D:\UIT\NhapMon\app\build\intermediates\incremental\debug\packageDebugResources\stripped.dir
-com.placediary.app-debug-4 D:\UIT\NhapMon\app\build\intermediates\merged_res\debug\mergeDebugResources
-com.placediary.app-debug-5 D:\UIT\NhapMon\app\src\debug\res
-com.placediary.app-main-6 D:\UIT\NhapMon\app\src\main\res
-gradleHome-0 D:\Gradle

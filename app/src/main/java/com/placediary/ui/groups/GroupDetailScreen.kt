@@ -9,11 +9,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -34,6 +39,7 @@ import com.placediary.ui.chipKind
 import com.placediary.ui.chipText
 import com.placediary.ui.components.ButtonStyle
 import com.placediary.ui.components.EmptyState
+import com.placediary.ui.components.FilterPill
 import com.placediary.ui.components.IconAction
 import com.placediary.ui.components.MemoryRow
 import com.placediary.ui.components.PdButton
@@ -74,6 +80,7 @@ fun GroupDetailScreen(
     val checkIns by vm.checkIns.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val g = group
+    var memberFilter by rememberSaveable { mutableStateOf<String?>(null) }
     SyncOnResume()
 
     ScreenColumn {
@@ -88,7 +95,10 @@ fun GroupDetailScreen(
         }
 
         val list = checkIns
-        val sections = list.orEmpty().groupBy { YearMonth.from(Fmt.localDate(it.checkIn.visitedAt)) }
+        // Lọc theo thành viên; nếu thành viên đã rời nhóm thì quay về "Tất cả"
+        val activeFilter = memberFilter?.takeIf { id -> members.any { it.member.userId == id } }
+        val visible = list?.let { all -> if (activeFilter == null) all else all.filter { it.checkIn.userId == activeFilter } }
+        val sections = visible.orEmpty().groupBy { YearMonth.from(Fmt.localDate(it.checkIn.visitedAt)) }
             .toSortedMap(compareByDescending { it })
         LazyColumn(
             Modifier.fillMaxSize(),
@@ -98,14 +108,48 @@ fun GroupDetailScreen(
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     PhotoThumb(null, Modifier.fillMaxWidth().height(112.dp), tintIndex = 2, radius = 16.dp, iconSize = 28.dp, url = g.group.coverUrl)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        AvatarStack(members, size = 36.dp)
-                        Text("${g.memberCount} thành viên · ${g.placeCount} địa điểm", style = PdText.Body.copy(color = TextSecondary), modifier = Modifier.weight(1f))
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        AvatarStack(members, size = 32.dp)
+                        Text(
+                            "${g.memberCount} thành viên · ${g.placeCount} địa điểm",
+                            style = PdText.Body.copy(color = TextSecondary),
+                            maxLines = 1,
+                            softWrap = false,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
                         PdButton(
                             "+ Mời", { shareInvite(context, g.group.name, g.group.inviteCode) },
-                            Modifier.height(40.dp), style = ButtonStyle.Soft,
+                            Modifier.height(30.dp).widthIn(min = 60.dp), style = ButtonStyle.Soft,
                         )
                     }
+                    PdButton(
+                        "Check-in", onCheckIn,
+                        Modifier.fillMaxWidth(),
+                    )
+                    if (members.size > 1) {
+                        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            item {
+                                FilterPill("Tất cả", R.drawable.ic_users, { memberFilter = null }, active = activeFilter == null)
+                            }
+                            items(members, key = { it.member.userId }) { m ->
+                                FilterPill(
+                                    m.displayName(), R.drawable.ic_user,
+                                    { memberFilter = if (activeFilter == m.member.userId) null else m.member.userId },
+                                    active = activeFilter == m.member.userId,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            if (visible != null && visible.isEmpty() && activeFilter != null) {
+                item {
+                    Text(
+                        "Thành viên này chưa check-in trong nhóm.",
+                        style = PdText.Body.copy(color = TextSecondary),
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
                 }
             }
             if (list != null && list.isEmpty()) {

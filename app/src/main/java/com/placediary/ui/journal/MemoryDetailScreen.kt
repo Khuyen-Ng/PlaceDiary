@@ -269,12 +269,9 @@ fun MemoryDetailScreen(
                 }
             }
 
-            BottomActionBar {
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    PdButton(
-                        "Chia sẻ", { shareMemory(context, item) }, Modifier.weight(1f), style = ButtonStyle.Soft,
-                    )
-                    if (mine) PdButton("Sửa", { onEdit(id) }, Modifier.weight(1f), style = ButtonStyle.Outline)
+            if (mine) {
+                BottomActionBar {
+                    PdButton("Sửa", { onEdit(id) }, Modifier.fillMaxWidth(), style = ButtonStyle.Outline)
                 }
             }
         }
@@ -336,20 +333,6 @@ private fun InfoRow(iconRes: Int, text: String) {
         PdIcon(iconRes, tint = BrandPrimary, size = 20.dp)
         Text(text, style = PdText.Input.copy(color = TextPrimary))
     }
-}
-
-private fun shareMemory(context: android.content.Context, item: CheckInDetail) {
-    val text = buildString {
-        append("${item.placeName()} · ★ ${Fmt.ratingText(item.checkIn.rating)} · ${Fmt.date(item.checkIn.visitedAt)}")
-        item.place?.address?.takeIf { it.isNotBlank() }?.let { append("\n$it") }
-        if (item.checkIn.note.isNotBlank()) append("\n\n${item.checkIn.note}")
-        append("\n\nChia sẻ từ PlaceDiary")
-    }
-    val send = Intent(Intent.ACTION_SEND).apply {
-        type = "text/plain"
-        putExtra(Intent.EXTRA_TEXT, text)
-    }
-    context.startActivity(Intent.createChooser(send, "Chia sẻ kỷ niệm"))
 }
 
 /** Ảnh lớn có thể vuốt trái/phải; [selected] đồng bộ với dãy ảnh nhỏ bên dưới. */

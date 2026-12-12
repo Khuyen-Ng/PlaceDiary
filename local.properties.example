@@ -1,0 +1,9 @@
+# Sao chép file này thành local.properties rồi điền giá trị (hỏi người phát hành dự án).
+# KHÔNG commit local.properties.
+
+# Android Studio tự điền dòng này khi mở dự án
+# sdk.dir=
+
+SUPABASE_URL=
+SUPABASE_ANON_KEY=
+GOOGLE_WEB_CLIENT_ID=

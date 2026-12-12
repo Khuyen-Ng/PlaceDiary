@@ -44,8 +44,13 @@ class PlacePickerViewModel(private val c: AppContainer) : ViewModel() {
     private var nearbyJob: Job? = null
     private var searchJob: Job? = null
 
+    private var locateJob: Job? = null
+
+    /** Đã có vị trí thì giữ nguyên (không tải lại bản đồ khi quay về màn hình). */
     fun locate() {
-        viewModelScope.launch {
+        if (locationStatus == LocationStatus.Ready && myLocation != null) return
+        locateJob?.cancel()
+        locateJob = viewModelScope.launch {
             locationStatus = when {
                 !c.locationProvider.hasPermission() -> LocationStatus.NoPermission
                 !c.locationProvider.isEnabled() -> LocationStatus.Disabled

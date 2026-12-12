@@ -37,6 +37,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import com.placediary.R
 import com.placediary.data.local.PlaceEntity
 import com.placediary.data.place.PlaceCandidate
@@ -82,7 +84,8 @@ fun PlacePickerScreen(
         ) deniedDialog = true
     }
 
-    LaunchedEffect(Unit) { vm.locate() }
+    // Kiểm tra lại mỗi lần màn hình hiện lại (vd. vừa bật định vị trong Cài đặt rồi quay về)
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.locate() }
     LaunchedEffect(vm.locationStatus) {
         if (vm.locationStatus == LocationStatus.NoPermission && !askedPermission) {
             askedPermission = true

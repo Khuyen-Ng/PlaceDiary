@@ -66,6 +66,15 @@ class AuthRepository(
         clearLocalUser()
     }
 
+    /**
+     * Xóa vĩnh viễn tài khoản trên máy chủ rồi dọn dữ liệu trên máy.
+     * Lỗi "owner_must_transfer": còn là trưởng nhóm có thành viên khác, cần chuyển quyền trước.
+     */
+    suspend fun deleteAccount(): Result<Unit> = safeCall {
+        remote.deleteMyAccount()
+        signOut()
+    }
+
     private suspend fun clearLocalUser() {
         withContext(Dispatchers.IO) { db.clearAllTables() }
         photoStorage.clearAll()

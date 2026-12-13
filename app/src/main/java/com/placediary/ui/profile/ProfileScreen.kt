@@ -1,6 +1,7 @@
 package com.placediary.ui.profile
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,12 +27,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.placediary.AppContainer
 import com.placediary.R
 import com.placediary.data.local.ProfileEntity
+import com.placediary.data.toUserMessage
 import com.placediary.ui.appViewModel
 import com.placediary.ui.components.Avatar
 import com.placediary.ui.components.ButtonStyle
@@ -81,6 +85,24 @@ class ProfileViewModel(private val c: AppContainer) : ViewModel() {
     fun signOut() {
         viewModelScope.launch { c.authRepository.signOut() }
     }
+
+    var deleting by mutableStateOf(false)
+        private set
+
+    /** Xóa tài khoản; trả về mã lỗi / thông báo lỗi (null nếu thành công, khi đó app tự về màn đăng nhập). */
+    fun deleteAccount(onDone: (error: String?) -> Unit) {
+        if (deleting) return
+        deleting = true
+        viewModelScope.launch {
+            val result = c.authRepository.deleteAccount()
+            deleting = false
+            onDone(result.exceptionOrNull()?.let { if (OWNER_MUST_TRANSFER in it.message.orEmpty()) OWNER_MUST_TRANSFER else it.toUserMessage() })
+        }
+    }
+
+    companion object {
+        const val OWNER_MUST_TRANSFER = "owner_must_transfer"
+    }
 }
 
 @Composable
@@ -93,6 +115,8 @@ fun ProfileScreen(onOpenGroups: () -> Unit, onOpenJournal: () -> Unit, onOpenSet
     val unsynced by vm.unsyncedCount.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
     var confirmSignOut by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
+    var deleteError by remember { mutableStateOf<String?>(null) }
     val name = profile?.fullName?.ifBlank { null } ?: "Bạn"
 
     ScreenColumn {
@@ -141,6 +165,21 @@ fun ProfileScreen(onOpenGroups: () -> Unit, onOpenJournal: () -> Unit, onOpenSet
                 PdIcon(R.drawable.ic_log_out, tint = StatusDanger, size = 22.dp)
                 Text("Đăng xuất", style = PdText.H3.copy(color = StatusDanger, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
             }
+
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(top = 12.dp)
+                    .clip(RoundedCornerShape(16.dp))
+                    .border(1.dp, BorderDefault, RoundedCornerShape(16.dp))
+                    .clickable { confirmDelete = true }
+                    .padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                PdIcon(R.drawable.ic_trash_2, tint = StatusDanger, size = 22.dp)
+                Text("Xóa tài khoản", style = PdText.H3.copy(color = StatusDanger, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium))
+            }
         }
     }
 
@@ -161,6 +200,69 @@ fun ProfileScreen(onOpenGroups: () -> Unit, onOpenJournal: () -> Unit, onOpenSet
             onSecondary = { confirmSignOut = false },
             onDismiss = { confirmSignOut = false },
         )
+    }
+
+    if (confirmDelete) {
+        PdDialog(
+            iconRes = R.drawable.ic_trash_2,
+            iconBackground = StatusDangerSoft,
+            iconTint = StatusDanger,
+            title = "Xóa tài khoản?",
+            message = "Hồ sơ, kỷ niệm, ảnh và thông báo của bạn sẽ bị xóa vĩnh viễn và không thể khôi phục." +
+                if (unsynced > 0) " Còn $unsynced kỷ niệm chưa đồng bộ cũng sẽ mất." else "",
+            primaryLabel = "Xóa tài khoản",
+            primaryStyle = ButtonStyle.Danger,
+            onPrimary = {
+                confirmDelete = false
+                vm.deleteAccount { error -> deleteError = error }
+            },
+            secondaryLabel = "Hủy",
+            onSecondary = { confirmDelete = false },
+            onDismiss = { confirmDelete = false },
+        )
+    }
+
+    deleteError?.let { error ->
+        if (error == ProfileViewModel.OWNER_MUST_TRANSFER) {
+            PdDialog(
+                iconRes = R.drawable.ic_crown,
+                iconBackground = BrandPrimarySoft,
+                iconTint = BrandPrimary,
+                title = "Chuyển quyền trước khi xóa",
+                message = "Bạn đang là trưởng nhóm của nhóm còn thành viên khác. Hãy chuyển quyền trưởng nhóm cho người khác (nút ⋮ cạnh tên họ trong cài đặt nhóm) rồi mới xóa tài khoản.",
+                primaryLabel = "Đến quản lý nhóm",
+                onPrimary = { deleteError = null; onOpenGroups() },
+                secondaryLabel = "Đóng",
+                onSecondary = { deleteError = null },
+                onDismiss = { deleteError = null },
+            )
+        } else {
+            PdDialog(
+                iconRes = R.drawable.ic_trash_2,
+                iconBackground = StatusDangerSoft,
+                iconTint = StatusDanger,
+                title = "Không xóa được tài khoản",
+                message = error,
+                primaryLabel = "Đã hiểu",
+                onPrimary = { deleteError = null },
+                secondaryLabel = "Đóng",
+                onSecondary = { deleteError = null },
+                onDismiss = { deleteError = null },
+            )
+        }
+    }
+
+    if (vm.deleting) {
+        Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
+            Column(
+                Modifier.clip(RoundedCornerShape(24.dp)).background(BgSurface).padding(24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(16.dp),
+            ) {
+                CircularProgressIndicator(color = BrandPrimary)
+                Text("Đang xóa tài khoản...", style = PdText.Body.copy(color = TextSecondary))
+            }
+        }
     }
 }
 

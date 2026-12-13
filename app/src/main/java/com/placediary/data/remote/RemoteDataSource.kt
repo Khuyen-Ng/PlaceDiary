@@ -17,6 +17,11 @@ class RemoteDataSource(private val provider: SupabaseProvider) {
         private const val ID_CHUNK = 40
     }
 
+    /** Xóa tài khoản đang đăng nhập. Máy chủ từ chối (owner_must_transfer) nếu còn là trưởng nhóm có thành viên khác. */
+    suspend fun deleteMyAccount() {
+        db.rpc("delete_my_account")
+    }
+
     // ---- Hồ sơ & cài đặt
     suspend fun fetchProfile(userId: String): ProfileDto? =
         db.from("profiles").select { filter { eq("id", userId) } }.decodeSingleOrNull()

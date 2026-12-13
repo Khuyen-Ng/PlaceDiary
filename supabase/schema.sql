@@ -28,7 +28,7 @@ create table if not exists public.places (
   address     text not null default '',
   latitude    double precision,
   longitude   double precision,
-  created_by  uuid not null default auth.uid() references auth.users (id) on delete cascade,
+  created_by  uuid default auth.uid() references auth.users (id) on delete set null,
   created_at  timestamptz not null default now()
 );
 
@@ -466,3 +466,43 @@ create policy covers_update on storage.objects for update to authenticated
   using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text);
 create policy covers_delete on storage.objects for delete to authenticated
   using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text);
+
+-- XÓA TÀI KHOẢN
+-- Trưởng nhóm phải chuyển quyền (transfer_ownership) trước khi xóa tài khoản.
+-- Nếu nhóm không còn ai khác thì nhóm được xóa theo tài khoản (cascade).
+
+-- Địa điểm do người dùng tạo có thể đang được check-in của người khác tham chiếu,
+-- nên khi xóa người tạo chỉ gỡ liên kết, không xóa địa điểm (nếu không sẽ chặn việc xóa tài khoản).
+alter table public.places alter column created_by drop not null;
+alter table public.places drop constraint if exists places_created_by_fkey;
+alter table public.places add constraint places_created_by_fkey
+  foreign key (created_by) references auth.users (id) on delete set null;
+
+create or replace function public.prevent_owner_deletion()
+returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if exists (
+    select 1 from public.group_members o
+    where o.user_id = old.id and o.role = 'owner'
+      and exists (select 1 from public.group_members m where m.group_id = o.group_id and m.user_id <> old.id)
+  ) then
+    raise exception 'owner_must_transfer';
+  end if;
+  return old;
+end;
+$$;
+
+drop trigger if exists on_auth_user_deleting on auth.users;
+create trigger on_auth_user_deleting
+  before delete on auth.users for each row execute function public.prevent_owner_deletion();
+
+create or replace function public.delete_my_account()
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'not_authenticated'; end if;
+  delete from auth.users where id = auth.uid();
+end;
+$$;
+
+revoke all on function public.delete_my_account() from public, anon;
+grant execute on function public.delete_my_account() to authenticated;
